@@ -1,6 +1,13 @@
 const TARGET_WORDS_PER_SLIDE = 120;
 const TOLERANCE = 0.15;
 
+// Sentence boundary: `.!?` followed by whitespace and a capital letter,
+// but not after common abbreviations/titles (Mr., Mrs., Dr., etc.).
+const SENTENCE_BOUNDARY =
+  /(?<=[.!?])(?<!\bMr\.)(?<!\bMrs\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bJr\.)(?<!\bSr\.)(?<!\bSt\.)(?<!\bProf\.)(?<!\bRev\.)(?<!\bHon\.)(?<!\bCapt\.)(?<!\bLt\.)(?<!\bSgt\.)(?<!\bCol\.)(?<!\bGen\.)\s+(?=[A-Z])/;
+
+const SENTENCE_BOUNDARY_ANY = new RegExp(SENTENCE_BOUNDARY.source, "g");
+
 function countWords(text: string): number {
   return text.split(/\s+/).filter(Boolean).length;
 }
@@ -12,7 +19,7 @@ function splitIntoSentences(text: string): string[] {
 
   for (const paragraph of paragraphs) {
     // Split sentences at .!? followed by space and capital letter
-    const parts = paragraph.split(/(?<=[.!?])\s+(?=[A-Z])/);
+    const parts = paragraph.split(SENTENCE_BOUNDARY_ANY);
     for (const part of parts) {
       const trimmed = part.trim();
       if (trimmed) {
@@ -93,7 +100,7 @@ export function splitTextIntoSlides(
     if (lastWords < idealWords * 0.5) {
       const prevSlide = slides[slides.length - 2];
       const combined = prevSlide + " " + lastSlide;
-      const combinedSentences = combined.split(/(?<=[.!?])\s+(?=[A-Z])/);
+      const combinedSentences = combined.split(SENTENCE_BOUNDARY_ANY);
       const halfPoint = Math.ceil(combinedSentences.length / 2);
       slides[slides.length - 2] = combinedSentences
         .slice(0, halfPoint)
@@ -110,7 +117,7 @@ export function splitTextIntoSlides(
 export function formatSlideText(text: string): string {
   // Split on sentence boundaries: period/exclamation/question followed by space
   const sentences = text
-    .split(/(?<=[.!?])\s+/)
+    .split(SENTENCE_BOUNDARY_ANY)
     .map((s) => s.trim())
     .filter(Boolean);
 
