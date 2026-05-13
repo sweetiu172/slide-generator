@@ -3,6 +3,8 @@ services:
     build: .
     container_name: slide-generator
     restart: unless-stopped
+    ports:
+      - 3000:3000
     environment:
       - NODE_ENV=production
       - PIPER_URL=http://piper-tts:5000
