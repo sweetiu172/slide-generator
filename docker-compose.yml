@@ -10,8 +10,6 @@ services:
       - PIPER_URL=http://piper-tts:5000
     depends_on:
       - piper-tts
-    networks:
-      - frontend_net
 
   piper-tts:
     build: ./piper-tts
@@ -19,8 +17,6 @@ services:
     restart: unless-stopped
     volumes:
       - ./piper-tts/models:/app/models
-    networks:
-      - frontend_net
     # Uncomment for GPU acceleration (requires NVIDIA Container Toolkit):
     # deploy:
     #   resources:
@@ -29,8 +25,3 @@ services:
     #         - driver: nvidia
     #           count: 1
     #           capabilities: [gpu]
-
-networks:
-  frontend_net:
-    external: true
-    name: gold-price-monitor_frontend_net

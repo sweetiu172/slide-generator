@@ -26,6 +26,7 @@ describe("SlideEntryList", () => {
         onImageChange={vi.fn()}
         onRemove={vi.fn()}
         onAdd={vi.fn()}
+        onInsertAfter={vi.fn()}
       />
     );
     expect(screen.getByText("Slide Entry 1")).toBeInTheDocument();
@@ -40,6 +41,7 @@ describe("SlideEntryList", () => {
         onImageChange={vi.fn()}
         onRemove={vi.fn()}
         onAdd={vi.fn()}
+        onInsertAfter={vi.fn()}
       />
     );
     expect(screen.getByText("+ Add Slide Entry")).toBeInTheDocument();
@@ -55,6 +57,7 @@ describe("SlideEntryList", () => {
         onImageChange={vi.fn()}
         onRemove={vi.fn()}
         onAdd={onAdd}
+        onInsertAfter={vi.fn()}
       />
     );
 
