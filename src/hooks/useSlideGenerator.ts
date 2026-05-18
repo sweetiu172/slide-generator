@@ -14,6 +14,7 @@ interface State {
 
 type Action =
   | { type: "ADD_ENTRY" }
+  | { type: "INSERT_ENTRY_AFTER"; id: string }
   | { type: "REMOVE_ENTRY"; id: string }
   | { type: "UPDATE_ENTRY_TEXT"; id: string; text: string }
   | {
@@ -50,6 +51,14 @@ function reducer(state: State, action: Action): State {
         entries: [...state.entries, createEmptyEntry()],
         isGenerated: false,
       };
+
+    case "INSERT_ENTRY_AFTER": {
+      const idx = state.entries.findIndex((e) => e.id === action.id);
+      if (idx === -1) return state;
+      const next = state.entries.slice();
+      next.splice(idx + 1, 0, createEmptyEntry());
+      return { ...state, entries: next, isGenerated: false };
+    }
 
     case "REMOVE_ENTRY":
       if (state.entries.length <= 1) return state;
@@ -124,6 +133,10 @@ export function useSlideGenerator() {
   const [state, dispatch] = useReducer(reducer, initialState);
 
   const addEntry = useCallback(() => dispatch({ type: "ADD_ENTRY" }), []);
+  const insertEntryAfter = useCallback(
+    (id: string) => dispatch({ type: "INSERT_ENTRY_AFTER", id }),
+    []
+  );
   const removeEntry = useCallback(
     (id: string) => dispatch({ type: "REMOVE_ENTRY", id }),
     []
@@ -167,6 +180,7 @@ export function useSlideGenerator() {
   return {
     ...state,
     addEntry,
+    insertEntryAfter,
     removeEntry,
     updateEntryText,
     setEntryImage,

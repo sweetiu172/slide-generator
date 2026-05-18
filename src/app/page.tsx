@@ -14,6 +14,7 @@ export default function Home() {
     layoutRatio,
     isGenerated,
     addEntry,
+    insertEntryAfter,
     removeEntry,
     updateEntryText,
     setEntryImage,
@@ -49,6 +50,7 @@ export default function Home() {
             onImageChange={setEntryImage}
             onRemove={removeEntry}
             onAdd={addEntry}
+            onInsertAfter={insertEntryAfter}
           />
 
           <div className="flex flex-wrap items-end gap-6">
