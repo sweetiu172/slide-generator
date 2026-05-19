@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.stubEnv("PIPER_URL", "http://test-piper:5000");
+vi.stubEnv("TTS_URL", "http://test-tts:5000");
 
 describe("GET /api/tts/voices", () => {
   beforeEach(() => {

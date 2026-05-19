@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // Must set env before importing the route
-vi.stubEnv("PIPER_URL", "http://test-piper:5000");
+vi.stubEnv("TTS_URL", "http://test-tts:5000");
 
 describe("POST /api/tts", () => {
   beforeEach(() => {

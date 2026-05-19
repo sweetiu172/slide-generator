@@ -5,12 +5,13 @@ import VoiceSelector from "../VoiceSelector";
 import type { TTSVoice } from "@/lib/types";
 
 const mockVoices: TTSVoice[] = [
-  { id: "voice-1", name: "lessac (medium)", language: "en_US" },
-  { id: "voice-2", name: "ryan (medium)", language: "en_US" },
+  { id: "voice-1", name: "lessac", language: "en_US", gender: "female" },
+  { id: "voice-2", name: "ryan", language: "en_US", gender: "male" },
+  { id: "voice-3", name: "kenji", language: "ja_JP", gender: "male" },
 ];
 
 describe("VoiceSelector", () => {
-  it("renders voice options", () => {
+  it("renders voice options grouped by language", () => {
     render(
       <VoiceSelector
         voices={mockVoices}
@@ -19,8 +20,23 @@ describe("VoiceSelector", () => {
         isLoading={false}
       />
     );
-    expect(screen.getByText("lessac (medium) — en_US")).toBeInTheDocument();
-    expect(screen.getByText("ryan (medium) — en_US")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "en-US" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "ja-JP" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "♀ lessac" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "♂ ryan" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "♂ kenji" })).toBeInTheDocument();
+  });
+
+  it("shows voice count when voices are loaded", () => {
+    render(
+      <VoiceSelector
+        voices={mockVoices}
+        selectedVoice="voice-1"
+        onChange={vi.fn()}
+        isLoading={false}
+      />
+    );
+    expect(screen.getByText("3 available")).toBeInTheDocument();
   });
 
   it("shows loading state", () => {
@@ -32,7 +48,7 @@ describe("VoiceSelector", () => {
         isLoading={true}
       />
     );
-    expect(screen.getByText("Loading voices...")).toBeInTheDocument();
+    expect(screen.getByText("Loading voices…")).toBeInTheDocument();
     expect(screen.getByRole("combobox")).toBeDisabled();
   });
 

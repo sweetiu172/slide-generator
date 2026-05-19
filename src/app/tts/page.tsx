@@ -19,9 +19,7 @@ export default function TTSPage() {
     error,
     setText,
     setVoice,
-    setLengthScale,
-    setNoiseScale,
-    setNoiseW,
+    setSpeed,
     generate,
     downloadAudio,
     reset,
@@ -63,14 +61,7 @@ export default function TTSPage() {
           />
         </div>
 
-        <VoiceSettings
-          lengthScale={settings.lengthScale}
-          noiseScale={settings.noiseScale}
-          noiseW={settings.noiseW}
-          onLengthScaleChange={setLengthScale}
-          onNoiseScaleChange={setNoiseScale}
-          onNoiseWChange={setNoiseW}
-        />
+        <VoiceSettings speed={settings.speed} onSpeedChange={setSpeed} />
 
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">

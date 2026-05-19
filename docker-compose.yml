@@ -7,16 +7,16 @@ services:
       - 3000:3000
     environment:
       - NODE_ENV=production
-      - PIPER_URL=http://piper-tts:5000
+      - TTS_URL=http://kokoro-tts:5000
     depends_on:
-      - piper-tts
+      - kokoro-tts
 
-  piper-tts:
-    build: ./piper-tts
-    container_name: piper-tts
+  kokoro-tts:
+    build: ./kokoro-tts
+    container_name: kokoro-tts
     restart: unless-stopped
     volumes:
-      - ./piper-tts/models:/app/models
+      - ./kokoro-tts/models:/app/models
     # Uncomment for GPU acceleration (requires NVIDIA Container Toolkit):
     # deploy:
     #   resources:

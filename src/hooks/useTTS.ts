@@ -17,9 +17,7 @@ interface State {
 type Action =
   | { type: "SET_TEXT"; text: string }
   | { type: "SET_VOICE"; voice: string }
-  | { type: "SET_LENGTH_SCALE"; value: number }
-  | { type: "SET_NOISE_SCALE"; value: number }
-  | { type: "SET_NOISE_W"; value: number }
+  | { type: "SET_SPEED"; value: number }
   | { type: "SET_VOICES"; voices: TTSVoice[] }
   | { type: "SET_VOICES_ERROR"; error: string }
   | { type: "GENERATE_START" }
@@ -28,10 +26,8 @@ type Action =
   | { type: "RESET" };
 
 const defaultSettings: TTSSettings = {
-  voice: "en_US-lessac-medium",
-  lengthScale: 1.0,
-  noiseScale: 0.667,
-  noiseW: 0.8,
+  voice: "af_bella",
+  speed: 1.0,
 };
 
 const initialState: State = {
@@ -56,22 +52,10 @@ function reducer(state: State, action: Action): State {
         settings: { ...state.settings, voice: action.voice },
       };
 
-    case "SET_LENGTH_SCALE":
+    case "SET_SPEED":
       return {
         ...state,
-        settings: { ...state.settings, lengthScale: action.value },
-      };
-
-    case "SET_NOISE_SCALE":
-      return {
-        ...state,
-        settings: { ...state.settings, noiseScale: action.value },
-      };
-
-    case "SET_NOISE_W":
-      return {
-        ...state,
-        settings: { ...state.settings, noiseW: action.value },
+        settings: { ...state.settings, speed: action.value },
       };
 
     case "SET_VOICES":
@@ -79,7 +63,6 @@ function reducer(state: State, action: Action): State {
         ...state,
         voices: action.voices,
         isLoadingVoices: false,
-        // Set default voice to first available if current isn't in the list
         settings:
           action.voices.length > 0 &&
           !action.voices.some((v) => v.id === state.settings.voice)
@@ -125,7 +108,6 @@ export function useTTS() {
   const [state, dispatch] = useReducer(reducer, initialState);
   const audioUrlRef = useRef<string | null>(null);
 
-  // Revoke previous audio URL when a new one is created
   const revokeAudioUrl = useCallback(() => {
     if (audioUrlRef.current) {
       URL.revokeObjectURL(audioUrlRef.current);
@@ -133,7 +115,6 @@ export function useTTS() {
     }
   }, []);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (audioUrlRef.current) {
@@ -142,7 +123,6 @@ export function useTTS() {
     };
   }, []);
 
-  // Fetch available voices on mount
   useEffect(() => {
     async function fetchVoices() {
       try {
@@ -170,18 +150,8 @@ export function useTTS() {
     [],
   );
 
-  const setLengthScale = useCallback(
-    (value: number) => dispatch({ type: "SET_LENGTH_SCALE", value }),
-    [],
-  );
-
-  const setNoiseScale = useCallback(
-    (value: number) => dispatch({ type: "SET_NOISE_SCALE", value }),
-    [],
-  );
-
-  const setNoiseW = useCallback(
-    (value: number) => dispatch({ type: "SET_NOISE_W", value }),
+  const setSpeed = useCallback(
+    (value: number) => dispatch({ type: "SET_SPEED", value }),
     [],
   );
 
@@ -198,9 +168,7 @@ export function useTTS() {
         body: JSON.stringify({
           text: state.text,
           voice: state.settings.voice,
-          length_scale: state.settings.lengthScale,
-          noise_scale: state.settings.noiseScale,
-          noise_w: state.settings.noiseW,
+          speed: state.settings.speed,
           format: "wav",
         }),
       });
@@ -225,7 +193,6 @@ export function useTTS() {
   const downloadAudio = useCallback(
     async (format: "wav" | "mp3" = "wav") => {
       if (format === "wav" && state.audioBlob) {
-        // WAV is already available from generation
         const url = URL.createObjectURL(state.audioBlob);
         const a = document.createElement("a");
         a.href = url;
@@ -236,7 +203,6 @@ export function useTTS() {
       }
 
       if (format === "mp3") {
-        // Request MP3 from the server
         try {
           const res = await fetch("/api/tts", {
             method: "POST",
@@ -244,9 +210,7 @@ export function useTTS() {
             body: JSON.stringify({
               text: state.text,
               voice: state.settings.voice,
-              length_scale: state.settings.lengthScale,
-              noise_scale: state.settings.noiseScale,
-              noise_w: state.settings.noiseW,
+              speed: state.settings.speed,
               format: "mp3",
             }),
           });
@@ -280,9 +244,7 @@ export function useTTS() {
     ...state,
     setText,
     setVoice,
-    setLengthScale,
-    setNoiseScale,
-    setNoiseW,
+    setSpeed,
     generate,
     downloadAudio,
     reset,
