@@ -4,12 +4,8 @@ import userEvent from "@testing-library/user-event";
 import VoiceSettings from "../VoiceSettings";
 
 const defaultProps = {
-  lengthScale: 1.0,
-  noiseScale: 0.667,
-  noiseW: 0.8,
-  onLengthScaleChange: vi.fn(),
-  onNoiseScaleChange: vi.fn(),
-  onNoiseWChange: vi.fn(),
+  speed: 1.0,
+  onSpeedChange: vi.fn(),
 };
 
 describe("VoiceSettings", () => {
@@ -25,30 +21,24 @@ describe("VoiceSettings", () => {
 
     await user.click(screen.getByText("Voice Settings"));
     expect(screen.getByText("Speed")).toBeInTheDocument();
-    expect(screen.getByText("Stability")).toBeInTheDocument();
-    expect(screen.getByText("Style")).toBeInTheDocument();
   });
 
-  it("shows slider values", async () => {
+  it("shows the current speed value", async () => {
     const user = userEvent.setup();
-    render(<VoiceSettings {...defaultProps} />);
+    render(<VoiceSettings {...defaultProps} speed={1.25} />);
     await user.click(screen.getByText("Voice Settings"));
-
-    expect(screen.getByText("1.00")).toBeInTheDocument();
+    expect(screen.getByText("1.25x")).toBeInTheDocument();
   });
 
-  it("calls onChange handlers when sliders change", async () => {
+  it("calls onSpeedChange when slider changes", async () => {
     const user = userEvent.setup();
-    const onLengthScaleChange = vi.fn();
-    render(
-      <VoiceSettings {...defaultProps} onLengthScaleChange={onLengthScaleChange} />
-    );
+    const onSpeedChange = vi.fn();
+    render(<VoiceSettings {...defaultProps} onSpeedChange={onSpeedChange} />);
     await user.click(screen.getByText("Voice Settings"));
 
-    const sliders = screen.getAllByRole("slider");
-    // Speed slider is the first one
-    fireEvent.change(sliders[0], { target: { value: "1.5" } });
-    expect(onLengthScaleChange).toHaveBeenCalledWith(1.5);
+    const slider = screen.getByRole("slider");
+    fireEvent.change(slider, { target: { value: "1.5" } });
+    expect(onSpeedChange).toHaveBeenCalledWith(1.5);
   });
 
   it("collapses when toggle clicked again", async () => {

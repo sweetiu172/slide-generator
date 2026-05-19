@@ -19,8 +19,8 @@ describe("useTTS", () => {
 
     const { result } = renderHook(() => useTTS());
     expect(result.current.text).toBe("");
-    expect(result.current.settings.voice).toBe("en_US-lessac-medium");
-    expect(result.current.settings.lengthScale).toBe(1.0);
+    expect(result.current.settings.voice).toBe("af_bella");
+    expect(result.current.settings.speed).toBe(1.0);
     expect(result.current.isGenerating).toBe(false);
     expect(result.current.audioUrl).toBeNull();
   });
@@ -93,20 +93,16 @@ describe("useTTS", () => {
     expect(result.current.settings.voice).toBe("en_US-ryan-medium");
   });
 
-  it("updates scale settings", async () => {
+  it("updates speed setting", async () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({
       ok: true,
       json: () => Promise.resolve([]),
     })));
 
     const { result } = renderHook(() => useTTS());
-    act(() => result.current.setLengthScale(1.5));
-    act(() => result.current.setNoiseScale(0.5));
-    act(() => result.current.setNoiseW(0.6));
+    act(() => result.current.setSpeed(1.5));
 
-    expect(result.current.settings.lengthScale).toBe(1.5);
-    expect(result.current.settings.noiseScale).toBe(0.5);
-    expect(result.current.settings.noiseW).toBe(0.6);
+    expect(result.current.settings.speed).toBe(1.5);
   });
 
   it("does not generate when text is empty", async () => {

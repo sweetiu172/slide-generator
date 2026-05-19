@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: piper-tts
+        working-directory: kokoro-tts
     steps:
       - uses: actions/checkout@v4
 
@@ -42,9 +42,9 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: piper-tts/requirements-dev.txt
+          cache-dependency-path: kokoro-tts/requirements-dev.txt
 
-      - run: pip install flask
+      - run: pip install flask numpy
       - run: pip install -r requirements-dev.txt
 
       - run: pytest --cov --cov-report=term-missing --cov-report=html --cov-fail-under=80
@@ -54,4 +54,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: backend-coverage
-          path: piper-tts/htmlcov/
+          path: kokoro-tts/htmlcov/

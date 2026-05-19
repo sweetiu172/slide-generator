@@ -43,3 +43,14 @@ next-env.d.ts
 
 # piper tts models
 piper-tts/models/
+
+# kokoro tts models
+kokoro-tts/models/
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/

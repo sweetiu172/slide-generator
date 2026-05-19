@@ -1,9 +1,9 @@
-const PIPER_URL = process.env.PIPER_URL || "http://localhost:5000";
+const TTS_URL = process.env.TTS_URL || "http://localhost:5000";
 
 export async function POST(request: Request): Promise<Response> {
   const body = await request.json();
 
-  const response = await fetch(`${PIPER_URL}/api/tts`, {
+  const response = await fetch(`${TTS_URL}/api/tts`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

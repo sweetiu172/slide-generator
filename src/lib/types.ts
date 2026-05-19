@@ -17,12 +17,10 @@ export interface TTSVoice {
   id: string;
   name: string;
   language: string;
-  quality: string;
+  gender: string;
 }
 
 export interface TTSSettings {
   voice: string;
-  lengthScale: number;
-  noiseScale: number;
-  noiseW: number;
+  speed: number;
 }

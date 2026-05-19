@@ -6,10 +6,8 @@ import TTSPage from "../page";
 const mockTTSHook = {
   text: "",
   settings: {
-    voice: "en_US-lessac-medium",
-    lengthScale: 1.0,
-    noiseScale: 0.667,
-    noiseW: 0.8,
+    voice: "af_bella",
+    speed: 1.0,
   },
   voices: [],
   isLoadingVoices: false,
@@ -19,9 +17,7 @@ const mockTTSHook = {
   error: null,
   setText: vi.fn(),
   setVoice: vi.fn(),
-  setLengthScale: vi.fn(),
-  setNoiseScale: vi.fn(),
-  setNoiseW: vi.fn(),
+  setSpeed: vi.fn(),
   generate: vi.fn(),
   downloadAudio: vi.fn(),
   reset: vi.fn(),

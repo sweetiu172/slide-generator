@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Slide Generator — a browser-based tool for creating PowerPoint presentations and generating text-to-speech audio. Users compose slides via a form, preview them live, and export to `.pptx`. A separate TTS page provides ElevenLabs-style speech synthesis via self-hosted Piper TTS. Built with Next.js + pptxgenjs + Piper TTS.
+Slide Generator — a browser-based tool for creating PowerPoint presentations and generating text-to-speech audio. Users compose slides via a form, preview them live, and export to `.pptx`. A separate TTS page provides natural speech synthesis via self-hosted Kokoro-82M TTS. Built with Next.js + pptxgenjs + Kokoro TTS.
 
 ## Deployment
 
@@ -50,12 +50,12 @@ cd ../slide-generator && docker compose up -d
 
 ## Tech Stack
 
-Next.js 16 + React 19 + TypeScript + Tailwind CSS 4 + pptxgenjs + Piper TTS (Python/Flask sidecar).
+Next.js 16 + React 19 + TypeScript + Tailwind CSS 4 + pptxgenjs + Kokoro-82M TTS (Python/Flask sidecar, ONNX runtime).
 
 **Output mode:** Standalone (for Docker). Dockerfile uses multi-stage build with node:20-alpine, runs as non-root user on port 3000.
 
 **Environment variables:**
-- `PIPER_URL` — URL of the Piper TTS service (default: `http://piper-tts:5000` in Docker, `http://localhost:5000` for local dev)
+- `TTS_URL` — URL of the TTS service (default: `http://kokoro-tts:5000` in Docker, `http://localhost:5000` for local dev)
 
 ## Structure
 
@@ -73,4 +73,4 @@ Next.js 16 + React 19 + TypeScript + Tailwind CSS 4 + pptxgenjs + Piper TTS (Pyt
 - `src/lib/pptxExporter.ts` — PowerPoint generation via pptxgenjs
 - `src/lib/textSplitter.ts` — text splitting utilities
 - `src/lib/types.ts` — shared TypeScript types
-- `piper-tts/` — Piper TTS Docker service (Dockerfile, server.py, download_voices.py/sh)
+- `kokoro-tts/` — Kokoro-82M TTS Docker service (Dockerfile, server.py, download_voices.py)

@@ -1,8 +1,8 @@
-const PIPER_URL = process.env.PIPER_URL || "http://localhost:5000";
+const TTS_URL = process.env.TTS_URL || "http://localhost:5000";
 
 export async function GET(): Promise<Response> {
   try {
-    const response = await fetch(`${PIPER_URL}/api/voices`);
+    const response = await fetch(`${TTS_URL}/api/voices`);
 
     if (!response.ok) {
       return Response.json(
