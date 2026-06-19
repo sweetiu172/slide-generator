@@ -98,4 +98,37 @@ describe("splitIntoTTSChunks", () => {
     const large = splitIntoTTSChunks(text, 500);
     expect(small.length).toBeGreaterThan(large.length);
   });
+
+  it("hard-splits a single sentence longer than maxChars", () => {
+    // A 2000-char "sentence" with no internal punctuation — the pathological
+    // case that would otherwise be sent as one oversized request to Kokoro.
+    const text = "A".repeat(2000) + ".";
+    const result = splitIntoTTSChunks(text, 1000);
+    expect(result.length).toBeGreaterThan(1);
+    for (const chunk of result) {
+      expect(chunk.length).toBeLessThanOrEqual(1000);
+    }
+  });
+
+  it("hard-splits at word boundaries when possible inside a long sentence", () => {
+    const word = "word";
+    // Repeated short words, no terminators, longer than maxChars
+    const text = Array(400).fill(word).join(" ");
+    const result = splitIntoTTSChunks(text, 100);
+    for (const chunk of result) {
+      expect(chunk.length).toBeLessThanOrEqual(100);
+      // Chunks built from word boundaries shouldn't start or end mid-word
+      expect(chunk.startsWith(word)).toBe(true);
+      expect(chunk.endsWith(word)).toBe(true);
+    }
+  });
+
+  it("falls back to character splitting for a single word longer than maxChars", () => {
+    const text = "X".repeat(2500);
+    const result = splitIntoTTSChunks(text, 1000);
+    expect(result.length).toBe(3);
+    expect(result[0].length).toBe(1000);
+    expect(result[1].length).toBe(1000);
+    expect(result[2].length).toBe(500);
+  });
 });

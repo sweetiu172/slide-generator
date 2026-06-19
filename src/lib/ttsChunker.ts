@@ -6,7 +6,6 @@ export function splitIntoTTSChunks(text: string, maxChars = MAX_CHARS_PER_CHUNK)
   if (trimmed.length <= maxChars) return [trimmed];
 
   const chunks: string[] = [];
-  const paragraphs = trimmed.split(/\n\n+/).filter((p) => p.trim());
   let current = "";
 
   function flush() {
@@ -16,6 +15,31 @@ export function splitIntoTTSChunks(text: string, maxChars = MAX_CHARS_PER_CHUNK)
     }
   }
 
+  function appendWithSep(token: string, sep: string) {
+    if (current.length + token.length + sep.length > maxChars && current) {
+      flush();
+    }
+    current = current ? current + sep + token : token;
+  }
+
+  // Handles a single sentence that exceeds maxChars by splitting on word
+  // (and, in pathological cases, character) boundaries.
+  function addLongSentence(sentence: string) {
+    const words = sentence.split(/\s+/).filter(Boolean);
+    for (const word of words) {
+      if (word.length > maxChars) {
+        flush();
+        for (let i = 0; i < word.length; i += maxChars) {
+          chunks.push(word.slice(i, i + maxChars));
+        }
+      } else {
+        appendWithSep(word, " ");
+      }
+    }
+  }
+
+  const paragraphs = trimmed.split(/\n\n+/).filter((p) => p.trim());
+
   for (const paragraph of paragraphs) {
     const p = paragraph.trim();
 
@@ -23,17 +47,17 @@ export function splitIntoTTSChunks(text: string, maxChars = MAX_CHARS_PER_CHUNK)
       flush();
       const sentences = p.split(/(?<=[.!?])\s+/);
       for (const sentence of sentences) {
-        if (!sentence.trim()) continue;
-        if (current.length + sentence.length + 1 > maxChars && current) {
+        const s = sentence.trim();
+        if (!s) continue;
+        if (s.length > maxChars) {
           flush();
+          addLongSentence(s);
+        } else {
+          appendWithSep(s, " ");
         }
-        current = current ? current + " " + sentence : sentence;
       }
-    } else if (current.length + p.length + 2 > maxChars && current) {
-      flush();
-      current = p;
     } else {
-      current = current ? current + "\n\n" + p : p;
+      appendWithSep(p, "\n\n");
     }
   }
 

@@ -104,4 +104,61 @@ describe("concatenateWavBlobs", () => {
     expect(view.getUint8(46)).toBe(3);
     expect(view.getUint8(48)).toBe(5);
   });
+
+  it("rejects a non-RIFF blob", async () => {
+    const bogus = new Blob([new Uint8Array(50)], { type: "audio/wav" });
+    const valid = makeWavBlob([1, 2]);
+    await expect(concatenateWavBlobs([bogus, valid])).rejects.toThrow(/RIFF/);
+  });
+
+  it("rejects a blob too small to contain a WAV header", async () => {
+    const tiny = new Blob([new Uint8Array(10)], { type: "audio/wav" });
+    const valid = makeWavBlob([1, 2]);
+    await expect(concatenateWavBlobs([tiny, valid])).rejects.toThrow();
+  });
+
+  it("handles WAVs with extra subchunks before the data chunk", async () => {
+    // Build a WAV with a LIST/INFO chunk wedged between fmt and data, so the
+    // PCM data does NOT start at the canonical offset 44.
+    function makeWavWithListChunk(pcmBytes: number[]): Blob {
+      const listPayload = 8; // 4 bytes "INFO" + 4 bytes padding
+      const listChunkSize = 8 + listPayload;
+      const total = 36 + listChunkSize + 8 + pcmBytes.length;
+      const buf = new ArrayBuffer(total);
+      const view = new DataView(buf);
+      const str = (off: number, s: string) =>
+        [...s].forEach((c, i) => view.setUint8(off + i, c.charCodeAt(0)));
+      str(0, "RIFF");
+      view.setUint32(4, total - 8, true);
+      str(8, "WAVE");
+      str(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, 24000, true);
+      view.setUint32(28, 48000, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      str(36, "LIST");
+      view.setUint32(40, listPayload, true);
+      str(44, "INFO");
+      // 4 bytes padding at 48–51
+      str(52, "data");
+      view.setUint32(56, pcmBytes.length, true);
+      pcmBytes.forEach((b, i) => view.setUint8(60 + i, b));
+      return new Blob([buf], { type: "audio/wav" });
+    }
+
+    const a = makeWavWithListChunk([10, 20, 30, 40]);
+    const b = makeWavBlob([50, 60]);
+    const result = await concatenateWavBlobs([a, b]);
+    const view = await readBlob(result);
+    // First blob's header is preserved, so PCM starts at offset 60
+    expect(view.getUint8(60)).toBe(10);
+    expect(view.getUint8(63)).toBe(40);
+    expect(view.getUint8(64)).toBe(50);
+    expect(view.getUint8(65)).toBe(60);
+    // data chunk size patched (located at headerSize - 4 = 56)
+    expect(view.getUint32(56, true)).toBe(6);
+  });
 });
