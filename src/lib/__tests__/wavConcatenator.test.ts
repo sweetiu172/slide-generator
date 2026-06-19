@@ -117,6 +117,48 @@ describe("concatenateWavBlobs", () => {
     await expect(concatenateWavBlobs([tiny, valid])).rejects.toThrow();
   });
 
+  it("inserts the requested silence between two blobs", async () => {
+    const a = makeWavBlob([10, 20, 30, 40]); // 4 bytes PCM
+    const b = makeWavBlob([50, 60, 70, 80]); // 4 bytes PCM
+    // 24kHz mono 16-bit → 48 bytes/ms, 100ms → 4800 bytes of silence
+    const result = await concatenateWavBlobs([a, b], 100);
+    expect(result.size).toBe(44 + 4 + 4800 + 4);
+    const view = await readBlob(result);
+    // First chunk's PCM
+    expect(view.getUint8(44)).toBe(10);
+    expect(view.getUint8(47)).toBe(40);
+    // Silence is zero-filled
+    expect(view.getUint8(48)).toBe(0);
+    expect(view.getUint8(48 + 4799)).toBe(0);
+    // Second chunk's PCM picks up after the silence
+    expect(view.getUint8(48 + 4800)).toBe(50);
+    expect(view.getUint8(48 + 4800 + 3)).toBe(80);
+    // data chunk size patched to include silence
+    expect(view.getUint32(40, true)).toBe(4 + 4800 + 4);
+  });
+
+  it("inserts N-1 silence gaps for N blobs", async () => {
+    const a = makeWavBlob([1, 2]);
+    const b = makeWavBlob([3, 4]);
+    const c = makeWavBlob([5, 6]);
+    // 100ms = 4800 bytes silence; expect 2 gaps for 3 blobs
+    const result = await concatenateWavBlobs([a, b, c], 100);
+    expect(result.size).toBe(44 + 2 + 4800 + 2 + 4800 + 2);
+  });
+
+  it("does not add silence when silenceMs is 0 (default)", async () => {
+    const a = makeWavBlob([1, 2]);
+    const b = makeWavBlob([3, 4]);
+    const result = await concatenateWavBlobs([a, b]);
+    expect(result.size).toBe(44 + 2 + 2);
+  });
+
+  it("does not insert silence for a single blob even with silenceMs > 0", async () => {
+    const a = makeWavBlob([1, 2]);
+    const result = await concatenateWavBlobs([a], 300);
+    expect(result).toBe(a);
+  });
+
   it("handles WAVs with extra subchunks before the data chunk", async () => {
     // Build a WAV with a LIST/INFO chunk wedged between fmt and data, so the
     // PCM data does NOT start at the canonical offset 44.
