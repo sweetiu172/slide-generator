@@ -15,6 +15,7 @@ export default function TTSPage() {
     voices,
     isLoadingVoices,
     isGenerating,
+    progress,
     audioUrl,
     error,
     setText,
@@ -58,6 +59,7 @@ export default function TTSPage() {
             onClick={generate}
             disabled={!hasText}
             isGenerating={isGenerating}
+            progress={progress}
           />
         </div>
 
