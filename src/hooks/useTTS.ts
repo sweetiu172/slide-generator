@@ -4,6 +4,7 @@ import { useReducer, useCallback, useEffect, useRef } from "react";
 import type { TTSVoice, TTSSettings } from "@/lib/types";
 import { splitIntoTTSChunks } from "@/lib/ttsChunker";
 import { concatenateWavBlobs } from "@/lib/wavConcatenator";
+import { sanitizeForTTS } from "@/lib/ttsSanitizer";
 
 interface State {
   text: string;
@@ -203,7 +204,7 @@ export function useTTS() {
     revokeAudioUrl();
 
     try {
-      const chunks = splitIntoTTSChunks(state.text);
+      const chunks = splitIntoTTSChunks(sanitizeForTTS(state.text));
       const blobs = await fetchChunks(chunks, "wav");
       const blob = await concatenateWavBlobs(blobs);
       const url = URL.createObjectURL(blob);
@@ -231,7 +232,7 @@ export function useTTS() {
 
       if (format === "mp3") {
         try {
-          const chunks = splitIntoTTSChunks(state.text);
+          const chunks = splitIntoTTSChunks(sanitizeForTTS(state.text));
           const blobs = await fetchChunks(chunks, "mp3");
           const blob = new Blob(blobs, { type: "audio/mpeg" });
           const url = URL.createObjectURL(blob);
