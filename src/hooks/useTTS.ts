@@ -2,6 +2,8 @@
 
 import { useReducer, useCallback, useEffect, useRef } from "react";
 import type { TTSVoice, TTSSettings } from "@/lib/types";
+import { splitIntoTTSChunks } from "@/lib/ttsChunker";
+import { concatenateWavBlobs } from "@/lib/wavConcatenator";
 
 interface State {
   text: string;
@@ -9,6 +11,7 @@ interface State {
   voices: TTSVoice[];
   isLoadingVoices: boolean;
   isGenerating: boolean;
+  progress: { current: number; total: number } | null;
   audioUrl: string | null;
   audioBlob: Blob | null;
   error: string | null;
@@ -21,6 +24,7 @@ type Action =
   | { type: "SET_VOICES"; voices: TTSVoice[] }
   | { type: "SET_VOICES_ERROR"; error: string }
   | { type: "GENERATE_START" }
+  | { type: "GENERATE_PROGRESS"; current: number; total: number }
   | { type: "GENERATE_SUCCESS"; audioUrl: string; audioBlob: Blob }
   | { type: "GENERATE_ERROR"; error: string }
   | { type: "RESET" };
@@ -36,6 +40,7 @@ const initialState: State = {
   voices: [],
   isLoadingVoices: true,
   isGenerating: false,
+  progress: null,
   audioUrl: null,
   audioBlob: null,
   error: null,
@@ -78,12 +83,19 @@ function reducer(state: State, action: Action): State {
       };
 
     case "GENERATE_START":
-      return { ...state, isGenerating: true, error: null };
+      return { ...state, isGenerating: true, progress: null, error: null };
+
+    case "GENERATE_PROGRESS":
+      return {
+        ...state,
+        progress: { current: action.current, total: action.total },
+      };
 
     case "GENERATE_SUCCESS":
       return {
         ...state,
         isGenerating: false,
+        progress: null,
         audioUrl: action.audioUrl,
         audioBlob: action.audioBlob,
         error: null,
@@ -93,6 +105,7 @@ function reducer(state: State, action: Action): State {
       return {
         ...state,
         isGenerating: false,
+        progress: null,
         error: action.error,
       };
 
@@ -155,6 +168,34 @@ export function useTTS() {
     [],
   );
 
+  const fetchChunks = useCallback(
+    async (chunks: string[], format: "wav" | "mp3"): Promise<Blob[]> => {
+      const blobs: Blob[] = [];
+      for (let i = 0; i < chunks.length; i++) {
+        if (chunks.length > 1) {
+          dispatch({ type: "GENERATE_PROGRESS", current: i + 1, total: chunks.length });
+        }
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: chunks[i],
+            voice: state.settings.voice,
+            speed: state.settings.speed,
+            format,
+          }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: "Generation failed" }));
+          throw new Error(err.error || "Generation failed");
+        }
+        blobs.push(await res.blob());
+      }
+      return blobs;
+    },
+    [state.settings],
+  );
+
   const generate = useCallback(async () => {
     if (!state.text.trim()) return;
 
@@ -162,23 +203,9 @@ export function useTTS() {
     revokeAudioUrl();
 
     try {
-      const res = await fetch("/api/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: state.text,
-          voice: state.settings.voice,
-          speed: state.settings.speed,
-          format: "wav",
-        }),
-      });
-
-      if (!res.ok) {
-        const error = await res.json().catch(() => ({ error: "Generation failed" }));
-        throw new Error(error.error || "Generation failed");
-      }
-
-      const blob = await res.blob();
+      const chunks = splitIntoTTSChunks(state.text);
+      const blobs = await fetchChunks(chunks, "wav");
+      const blob = await concatenateWavBlobs(blobs);
       const url = URL.createObjectURL(blob);
       audioUrlRef.current = url;
       dispatch({ type: "GENERATE_SUCCESS", audioUrl: url, audioBlob: blob });
@@ -188,7 +215,7 @@ export function useTTS() {
         error: e instanceof Error ? e.message : "Generation failed",
       });
     }
-  }, [state.text, state.settings, revokeAudioUrl]);
+  }, [state.text, state.settings, revokeAudioUrl, fetchChunks]);
 
   const downloadAudio = useCallback(
     async (format: "wav" | "mp3" = "wav") => {
@@ -204,20 +231,9 @@ export function useTTS() {
 
       if (format === "mp3") {
         try {
-          const res = await fetch("/api/tts", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              text: state.text,
-              voice: state.settings.voice,
-              speed: state.settings.speed,
-              format: "mp3",
-            }),
-          });
-
-          if (!res.ok) throw new Error("MP3 export failed");
-
-          const blob = await res.blob();
+          const chunks = splitIntoTTSChunks(state.text);
+          const blobs = await fetchChunks(chunks, "mp3");
+          const blob = new Blob(blobs, { type: "audio/mpeg" });
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = url;
@@ -232,7 +248,7 @@ export function useTTS() {
         }
       }
     },
-    [state.audioBlob, state.text, state.settings],
+    [state.audioBlob, state.text, fetchChunks],
   );
 
   const reset = useCallback(() => {

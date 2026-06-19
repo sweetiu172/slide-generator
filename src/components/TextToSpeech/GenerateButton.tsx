@@ -4,12 +4,14 @@ interface GenerateButtonProps {
   onClick: () => void;
   disabled: boolean;
   isGenerating: boolean;
+  progress?: { current: number; total: number } | null;
 }
 
 export default function GenerateButton({
   onClick,
   disabled,
   isGenerating,
+  progress,
 }: GenerateButtonProps) {
   return (
     <button
@@ -38,7 +40,9 @@ export default function GenerateButton({
               d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
             />
           </svg>
-          Generating...
+          {progress && progress.total > 1
+            ? `Generating... (${progress.current}/${progress.total})`
+            : "Generating..."}
         </span>
       ) : (
         "Generate Speech"

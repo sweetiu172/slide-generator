@@ -2,6 +2,36 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { useTTS } from "../useTTS";
 
+// Minimum valid WAV blob for concatenation tests (44-byte header + PCM)
+function makeWavBlob(pcmBytes: number[] = [0, 0, 0, 0]): Blob {
+  const buf = new ArrayBuffer(44 + pcmBytes.length);
+  const view = new DataView(buf);
+  const str = (offset: number, s: string) =>
+    [...s].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
+  str(0, "RIFF");
+  view.setUint32(4, 36 + pcmBytes.length, true);
+  str(8, "WAVE");
+  str(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 24000, true);
+  view.setUint32(28, 48000, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  str(36, "data");
+  view.setUint32(40, pcmBytes.length, true);
+  pcmBytes.forEach((b, i) => view.setUint8(44 + i, b));
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+// Long text that splits into exactly 2 chunks (~1208 chars, 4 sentences)
+const longText =
+  "A".repeat(295) + ". " +
+  "B".repeat(295) + ". " +
+  "C".repeat(295) + ". " +
+  "D".repeat(295) + ".";
+
 describe("useTTS", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -257,6 +287,93 @@ describe("useTTS", () => {
     });
 
     expect(mockAnchor.download).toBe("speech.mp3");
+  });
+
+  it("progress is null initially", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve([]),
+    })));
+
+    const { result } = renderHook(() => useTTS());
+    expect(result.current.progress).toBeNull();
+  });
+
+  it("progress is null after single-chunk generation completes", async () => {
+    const mockWav = makeWavBlob();
+    let callCount = 0;
+    vi.stubGlobal("fetch", vi.fn(() => {
+      callCount++;
+      if (callCount === 1) return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+      return Promise.resolve({ ok: true, blob: () => Promise.resolve(mockWav) });
+    }));
+
+    const { result } = renderHook(() => useTTS());
+    await waitFor(() => expect(result.current.isLoadingVoices).toBe(false));
+
+    act(() => result.current.setText("Hello world"));
+    await act(async () => { await result.current.generate(); });
+
+    expect(result.current.progress).toBeNull();
+    expect(result.current.isGenerating).toBe(false);
+  });
+
+  it("long text triggers multiple TTS requests", async () => {
+    const mockWav = makeWavBlob([1, 2, 3, 4]);
+    let callCount = 0;
+    vi.stubGlobal("fetch", vi.fn(() => {
+      callCount++;
+      if (callCount === 1) return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+      return Promise.resolve({ ok: true, blob: () => Promise.resolve(mockWav) });
+    }));
+
+    const { result } = renderHook(() => useTTS());
+    await waitFor(() => expect(result.current.isLoadingVoices).toBe(false));
+
+    act(() => result.current.setText(longText));
+    await act(async () => { await result.current.generate(); });
+
+    // 1 voice fetch + at least 2 TTS requests for the 2 chunks
+    expect(callCount).toBeGreaterThanOrEqual(3);
+    expect(result.current.audioUrl).toBe("blob:test-audio-url");
+    expect(result.current.error).toBeNull();
+  });
+
+  it("progress is null after multi-chunk generation completes", async () => {
+    const mockWav = makeWavBlob([1, 2, 3, 4]);
+    let callCount = 0;
+    vi.stubGlobal("fetch", vi.fn(() => {
+      callCount++;
+      if (callCount === 1) return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+      return Promise.resolve({ ok: true, blob: () => Promise.resolve(mockWav) });
+    }));
+
+    const { result } = renderHook(() => useTTS());
+    await waitFor(() => expect(result.current.isLoadingVoices).toBe(false));
+
+    act(() => result.current.setText(longText));
+    await act(async () => { await result.current.generate(); });
+
+    expect(result.current.progress).toBeNull();
+    expect(result.current.isGenerating).toBe(false);
+  });
+
+  it("progress is null after generation error", async () => {
+    let callCount = 0;
+    vi.stubGlobal("fetch", vi.fn(() => {
+      callCount++;
+      if (callCount === 1) return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+      return Promise.resolve({ ok: false, json: () => Promise.resolve({ error: "TTS failed" }) });
+    }));
+
+    const { result } = renderHook(() => useTTS());
+    await waitFor(() => expect(result.current.isLoadingVoices).toBe(false));
+
+    act(() => result.current.setText(longText));
+    await act(async () => { await result.current.generate(); });
+
+    expect(result.current.progress).toBeNull();
+    expect(result.current.error).toBe("TTS failed");
   });
 
   it("resets state", async () => {
