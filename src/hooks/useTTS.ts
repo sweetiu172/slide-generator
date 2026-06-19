@@ -206,7 +206,7 @@ export function useTTS() {
     try {
       const chunks = splitIntoTTSChunks(sanitizeForTTS(state.text));
       const blobs = await fetchChunks(chunks, "wav");
-      const blob = await concatenateWavBlobs(blobs);
+      const blob = await concatenateWavBlobs(blobs, 300);
       const url = URL.createObjectURL(blob);
       audioUrlRef.current = url;
       dispatch({ type: "GENERATE_SUCCESS", audioUrl: url, audioBlob: blob });
