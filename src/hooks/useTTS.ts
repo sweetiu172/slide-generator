@@ -150,9 +150,16 @@ async function postChunkWithRetry(body: ChunkRequest): Promise<Blob> {
       // Network-level failure (connection reset, "Failed to fetch") — retryable.
       lastError = e instanceof Error ? e : new Error("Network error");
       if (attempt < MAX_ATTEMPTS) {
-        await delay(RETRY_BASE_MS * attempt);
+        const wait = RETRY_BASE_MS * attempt;
+        console.warn(
+          `[tts] chunk attempt ${attempt}/${MAX_ATTEMPTS} failed (network: ${lastError.message}); retrying in ${wait}ms`,
+        );
+        await delay(wait);
         continue;
       }
+      console.error(
+        `[tts] chunk gave up after ${MAX_ATTEMPTS} attempts (network: ${lastError.message})`,
+      );
       throw lastError;
     }
 
@@ -164,14 +171,24 @@ async function postChunkWithRetry(body: ChunkRequest): Promise<Blob> {
     // Only genuine 5xx (502/503/504/524, etc.) are transient and worth a
     // retry. 4xx (and responses with no status) are definitive — fail fast.
     if (!res.status || res.status < 500) {
+      console.error(
+        `[tts] chunk failed (${res.status || "no status"}), not retrying: ${message}`,
+      );
       throw new Error(message);
     }
 
     lastError = new Error(message);
     if (attempt < MAX_ATTEMPTS) {
-      await delay(RETRY_BASE_MS * attempt);
+      const wait = RETRY_BASE_MS * attempt;
+      console.warn(
+        `[tts] chunk attempt ${attempt}/${MAX_ATTEMPTS} failed (${res.status}: ${message}); retrying in ${wait}ms`,
+      );
+      await delay(wait);
       continue;
     }
+    console.error(
+      `[tts] chunk gave up after ${MAX_ATTEMPTS} attempts (${res.status}: ${message})`,
+    );
     throw lastError;
   }
 
