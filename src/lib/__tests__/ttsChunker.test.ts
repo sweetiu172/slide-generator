@@ -15,8 +15,9 @@ describe("splitIntoTTSChunks", () => {
     expect(splitIntoTTSChunks(text)).toEqual([text]);
   });
 
-  it("returns single chunk when text is exactly at the limit", () => {
-    const text = "A".repeat(1000);
+  it("returns single chunk when text is exactly at the default limit", () => {
+    // Matches MAX_CHARS_PER_CHUNK in ttsChunker.ts.
+    const text = "A".repeat(500);
     expect(splitIntoTTSChunks(text)).toEqual([text]);
   });
 
