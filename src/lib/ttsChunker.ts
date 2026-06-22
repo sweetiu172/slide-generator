@@ -1,4 +1,8 @@
-const MAX_CHARS_PER_CHUNK = 1000;
+// Kept small so each request finishes well inside Cloudflare's ~100s edge
+// timeout even on CPU-only Kokoro at slow speeds. Splitting still happens on
+// paragraph -> sentence boundaries, so 500-char cuts land at natural pauses;
+// the 300ms inter-chunk silence in wavConcatenator smooths the joins.
+const MAX_CHARS_PER_CHUNK = 500;
 
 export function splitIntoTTSChunks(text: string, maxChars = MAX_CHARS_PER_CHUNK): string[] {
   const trimmed = text.trim();

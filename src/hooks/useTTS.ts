@@ -118,6 +118,66 @@ function reducer(state: State, action: Action): State {
   }
 }
 
+// Long requests over the Cloudflare tunnel (esp. US -> VN) can drop mid-flight
+// ("Failed to fetch") or hit a transient 5xx/proxy timeout. Retrying the chunk
+// recovers from those without restarting the whole generation.
+const MAX_ATTEMPTS = 3;
+const RETRY_BASE_MS = 1000;
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+interface ChunkRequest {
+  text: string;
+  voice: string;
+  speed: number;
+  format: "wav" | "mp3";
+}
+
+async function postChunkWithRetry(body: ChunkRequest): Promise<Blob> {
+  let lastError = new Error("Generation failed");
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    let res: Response;
+    try {
+      res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    } catch (e) {
+      // Network-level failure (connection reset, "Failed to fetch") — retryable.
+      lastError = e instanceof Error ? e : new Error("Network error");
+      if (attempt < MAX_ATTEMPTS) {
+        await delay(RETRY_BASE_MS * attempt);
+        continue;
+      }
+      throw lastError;
+    }
+
+    if (res.ok) return res.blob();
+
+    const err = await res.json().catch(() => ({ error: "Generation failed" }));
+    const message: string = err.error || "Generation failed";
+
+    // Only genuine 5xx (502/503/504/524, etc.) are transient and worth a
+    // retry. 4xx (and responses with no status) are definitive — fail fast.
+    if (!res.status || res.status < 500) {
+      throw new Error(message);
+    }
+
+    lastError = new Error(message);
+    if (attempt < MAX_ATTEMPTS) {
+      await delay(RETRY_BASE_MS * attempt);
+      continue;
+    }
+    throw lastError;
+  }
+
+  throw lastError;
+}
+
 export function useTTS() {
   const [state, dispatch] = useReducer(reducer, initialState);
   const audioUrlRef = useRef<string | null>(null);
@@ -176,21 +236,14 @@ export function useTTS() {
         if (chunks.length > 1) {
           dispatch({ type: "GENERATE_PROGRESS", current: i + 1, total: chunks.length });
         }
-        const res = await fetch("/api/tts", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+        blobs.push(
+          await postChunkWithRetry({
             text: chunks[i],
             voice: state.settings.voice,
             speed: state.settings.speed,
             format,
           }),
-        });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({ error: "Generation failed" }));
-          throw new Error(err.error || "Generation failed");
-        }
-        blobs.push(await res.blob());
+        );
       }
       return blobs;
     },
