@@ -8,6 +8,11 @@ services:
     environment:
       - NODE_ENV=production
       - TTS_URL=http://kokoro-tts:5000
+    volumes:
+      # Persist logs to the host so they survive recreation/redeploys.
+      - ${DATA_DIR:-./data}:/data
+    # Keep stdout (for `docker compose logs`) AND append it to a durable file.
+    command: ["sh", "-c", "node server.js 2>&1 | tee -a /data/slide-generator.log"]
     depends_on:
       kokoro-tts:
         condition: service_healthy
@@ -24,6 +29,11 @@ services:
     restart: unless-stopped
     volumes:
       - ./kokoro-tts/models:/app/models
+      # Persist logs to the host so they survive recreation/redeploys.
+      - ${DATA_DIR:-./data}:/data
+    # -u keeps Python output unbuffered so the log file stays current; tee
+    # preserves stdout for `docker compose logs` while appending to disk.
+    command: ["sh", "-c", "python -u server.py 2>&1 | tee -a /data/kokoro-tts.log"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:5000/health',timeout=3).status==200 else 1)"]
       interval: 10s

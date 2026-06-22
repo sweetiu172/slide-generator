@@ -376,6 +376,107 @@ describe("useTTS", () => {
     expect(result.current.error).toBe("TTS failed");
   });
 
+  it("retries a chunk after a network failure and eventually succeeds", async () => {
+    const mockWav = makeWavBlob();
+    let callCount = 0;
+    vi.stubGlobal("fetch", vi.fn(() => {
+      callCount++;
+      if (callCount === 1) return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+      // First TTS attempt drops at the transport layer ("Failed to fetch").
+      if (callCount === 2) return Promise.reject(new TypeError("Failed to fetch"));
+      // Retry succeeds.
+      return Promise.resolve({ ok: true, blob: () => Promise.resolve(mockWav) });
+    }));
+
+    const { result } = renderHook(() => useTTS());
+    await waitFor(() => expect(result.current.isLoadingVoices).toBe(false));
+
+    act(() => result.current.setText("Hello world"));
+    await act(async () => { await result.current.generate(); });
+
+    expect(result.current.audioUrl).toBe("blob:test-audio-url");
+    expect(result.current.error).toBeNull();
+    // voice fetch + failed attempt + successful retry
+    expect(callCount).toBe(3);
+  });
+
+  it("retries a transient 5xx and eventually succeeds", async () => {
+    const mockWav = makeWavBlob();
+    let callCount = 0;
+    vi.stubGlobal("fetch", vi.fn(() => {
+      callCount++;
+      if (callCount === 1) return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+      if (callCount === 2) {
+        return Promise.resolve({
+          ok: false,
+          status: 504,
+          json: () => Promise.resolve({ error: "Gateway timeout" }),
+        });
+      }
+      return Promise.resolve({ ok: true, blob: () => Promise.resolve(mockWav) });
+    }));
+
+    const { result } = renderHook(() => useTTS());
+    await waitFor(() => expect(result.current.isLoadingVoices).toBe(false));
+
+    act(() => result.current.setText("Hello world"));
+    await act(async () => { await result.current.generate(); });
+
+    expect(result.current.audioUrl).toBe("blob:test-audio-url");
+    expect(result.current.error).toBeNull();
+    expect(callCount).toBe(3);
+  });
+
+  it("does not retry a 4xx and fails fast with the server message", async () => {
+    let callCount = 0;
+    vi.stubGlobal("fetch", vi.fn(() => {
+      callCount++;
+      if (callCount === 1) return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+      return Promise.resolve({
+        ok: false,
+        status: 400,
+        json: () => Promise.resolve({ error: "Text too long" }),
+      });
+    }));
+
+    const { result } = renderHook(() => useTTS());
+    await waitFor(() => expect(result.current.isLoadingVoices).toBe(false));
+
+    act(() => result.current.setText("Hello"));
+    await act(async () => { await result.current.generate(); });
+
+    expect(result.current.error).toBe("Text too long");
+    // voice fetch + exactly one TTS attempt (no retry)
+    expect(callCount).toBe(2);
+  });
+
+  it("gives up after the max attempts on a persistent 5xx", async () => {
+    // First call is the voice fetch; every subsequent (TTS) call fails 503.
+    let callCount = 0;
+    let ttsCalls = 0;
+    vi.stubGlobal("fetch", vi.fn(() => {
+      callCount++;
+      if (callCount === 1) return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+      ttsCalls++;
+      return Promise.resolve({
+        ok: false,
+        status: 503,
+        json: () => Promise.resolve({ error: "Service unavailable" }),
+      });
+    }));
+
+    const { result } = renderHook(() => useTTS());
+    await waitFor(() => expect(result.current.isLoadingVoices).toBe(false));
+
+    act(() => result.current.setText("Hello"));
+    await act(async () => { await result.current.generate(); });
+
+    expect(result.current.error).toBe("Service unavailable");
+    expect(result.current.isGenerating).toBe(false);
+    // 3 attempts for the single chunk
+    expect(ttsCalls).toBe(3);
+  });
+
   it("resets state", async () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({
       ok: true,
